@@ -8,6 +8,8 @@ const { URL } = require('url');
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const UUID = process.env.UUID || '';
 const SUB_CONTENT = process.env.SUB_CONTENT || '';
+const GETIP_TOKEN = process.env.GETIP_TOKEN || '';
+const GETIP_JSON_B64 = process.env.GETIP_JSON_B64 || '';
 
 // Standard 8-4-4-4-12 UUID string to 16-byte buffer
 function parseVlessUuid(str) {
@@ -328,6 +330,9 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end(Buffer.from('placeholder: SUB_CONTENT not set', 'utf8').toString('base64'));
     }
+  } else if (GETIP_TOKEN && GETIP_JSON_B64 && path === `/getip-${GETIP_TOKEN}/config.json`) {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(Buffer.from(GETIP_JSON_B64, 'base64').toString('utf8'));
   } else {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('not found');
