@@ -333,6 +333,35 @@ const server = http.createServer((req, res) => {
   } else if (GETIP_TOKEN && GETIP_JSON_B64 && path === `/getip-${GETIP_TOKEN}/config.json`) {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(Buffer.from(GETIP_JSON_B64, 'base64').toString('utf8'));
+  } else if (GETIP_TOKEN && GETIP_JSON_B64 && path === `/getip-${GETIP_TOKEN}/nekobox.json`) {
+    // NekoBox only resolves sing-box "outbounds" from a subscription and
+    // ignores the newer "endpoints" section, so the GetIP WireGuard node
+    // never showed up. Serve the same node in legacy outbound form.
+    try {
+      const cfg = JSON.parse(Buffer.from(GETIP_JSON_B64, 'base64').toString('utf8'));
+      const ep = (cfg.endpoints || []).find((e) => e.type === 'wireguard');
+      const peer = ep && ep.peers && ep.peers[0];
+      if (!ep || !peer) throw new Error('no wireguard endpoint');
+      const body = JSON.stringify({
+        outbounds: [{
+          type: 'wireguard',
+          tag: 'GetIP-Taipei-100G',
+          server: peer.address,
+          server_port: peer.port,
+          local_address: ep.address,
+          private_key: ep.private_key,
+          peer_public_key: peer.public_key,
+          ...(peer.pre_shared_key ? { pre_shared_key: peer.pre_shared_key } : {}),
+          ...(peer.reserved ? { reserved: peer.reserved } : {}),
+          mtu: ep.mtu || 1280,
+        }],
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(body);
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('config error');
+    }
   } else {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('not found');
